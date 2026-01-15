@@ -71,7 +71,7 @@ class YopoTrainer:
                 self.policy.train()
                 self.train_one_epoch(self.epoch_i, total_progress)
                 self.eval_one_epoch(self.epoch_i)
-                if save_interval is not None and (self.epoch_i + 1) % save_interval == 0:
+                if save_interval is not None and (self.epoch_i + 1) % save_interval == 0:#save_interval满足时，保存模型
                     self.progress_log.console.log("Saving model...")
                     policy_path = self.tensorboard_path + "/epoch{}.pth".format(self.epoch_i + 1, 0)
                     torch.save(self.policy.state_dict(), policy_path)
@@ -85,16 +85,17 @@ class YopoTrainer:
         for step, (depth, pos, rot, obs_b, map_id) in enumerate(self.train_dataloader):  # obs: body frame
             if depth.shape[0] != self.batch_size:  continue  # batch size == number of env
 
-            self.optimizer.zero_grad()
+            self.optimizer.zero_grad()#清0上一步累积梯度
 
-            trajectory_loss, score_loss, smooth_cost, safety_cost, goal_cost = self.forward_and_compute_loss(depth, pos, rot, obs_b, map_id)
+            trajectory_loss, score_loss, smooth_cost, safety_cost, goal_cost = self.forward_and_compute_loss(depth, pos, rot, obs_b, map_id)#前向传播计算多种损失
 
-            loss = self.loss_weight[0] * trajectory_loss + self.loss_weight[1] * score_loss
+            loss = self.loss_weight[0] * trajectory_loss + self.loss_weight[1] * score_loss#只有轨迹损失和评分损失参与反向传播优化，而平滑度、安全性和目标代价仅用于监控和分析
 
             # Optimize the policy
             loss.backward()
             self.optimizer.step()
 
+            # 用于日志记录与可视化
             traj_losses.append(self.loss_weight[0] * trajectory_loss.item())
             score_losses.append(self.loss_weight[1] * score_loss.item())
             smooth_losses.append(self.loss_weight[0] * smooth_cost.item())
@@ -118,6 +119,7 @@ class YopoTrainer:
 
         self.progress_log.remove_task(one_epoch_progress)
 
+    #模型在验证集上评估
     @torch.inference_mode()
     def eval_one_epoch(self, epoch: int):
         one_epoch_progress = self.progress_log.add_task(f"Eval: {epoch}", total=len(self.val_dataloader))
